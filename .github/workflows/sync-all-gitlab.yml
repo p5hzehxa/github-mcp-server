@@ -106,15 +106,17 @@ jobs:
               continue
             fi
 
-            git -C "$dir" remote add gitlab "https://oauth2:${GITLAB_TOKEN}@gitlab.com/$target.git"
+            git -C "$dir" remote add gitlab "https://gitlab.com/$target.git"
 
+            gitlab_auth="$(printf 'oauth2:%s' "$GITLAB_TOKEN" | base64 -w0)"
             # No force, no mirror deletion, no branch rewriting. Git rejects non-fast-forward updates.
-            if git -C "$dir" -c credential.interactive=never push --porcelain gitlab "HEAD:refs/heads/$branch"; then
+            if git -C "$dir" -c credential.interactive=never -c http.https://gitlab.com/.extraheader="AUTHORIZATION: basic $gitlab_auth" push --porcelain gitlab "HEAD:refs/heads/$branch"; then
               echo "Push accepted (already up to date or fast-forward)."
             else
               echo "::error::Push rejected for $target. No force push was attempted; inspect divergence or permissions."
               failures=$((failures + 1))
             fi
+            unset gitlab_auth
 
             echo "::endgroup::"
           done <<< "$repos"
